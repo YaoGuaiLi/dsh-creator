@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Creator 视频创作工作台",
+    "description": "原生 Agentic 视频创作平台：支持短剧从剧本到成片与素材剪辑两条路径，包含剧本确认门禁、分镜与一致性资产、图像/视频/ASR/TTS 模型矩阵、Agent 改动决策托盘、付费生产确认、多轨时间线与 ffmpeg 合成导出，并向 DSH Agent 提供创作工具。",
+    "detail": "docs/DETAIL.md"
+  }
+}

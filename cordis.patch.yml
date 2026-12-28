@@ -1,0 +1,5 @@
+# DeepSeek Harness bundle patch: registers the native Creator plugin row.
+- insert:
+    - id: dsh-creator
+      name: 'dsh-creator'
+      config: {}
