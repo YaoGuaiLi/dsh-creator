@@ -899,6 +899,7 @@ window.__ModuleLoader__.load({
       const commit = () => {
         let next = text
         if (type === 'number') {
+          if (text.trim() === '') { setText(String(value ?? '')); return }
           const n = Number(text)
           if (!Number.isFinite(n)) { setText(String(value ?? '')); return }
           next = Math.round(clamp(n, min === undefined ? -Infinity : min, max === undefined ? Infinity : max) * 1000) / 1000
@@ -1759,6 +1760,7 @@ window.__ModuleLoader__.load({
       const audioRefs = useRef({})
       const rafRef = useRef(0)
       const lastTsRef = useRef(0)
+      const stallRef = useRef(0)
       const [stageWidth, setStageWidth] = useState(640)
       const [loop, setLoop] = useState(false)
 
@@ -1787,35 +1789,42 @@ window.__ModuleLoader__.load({
       useEffect(() => {
         if (!playing || showRendered) return undefined
         lastTsRef.current = 0
+        stallRef.current = 0
+        // Where to go once a clip has finished: next clip, loop, or stop at the end.
+        const pastEnd = (st, clip, atEnd) => {
+          const following = nextClipAfter(st.videoClips, clip)
+          if (following) return { time: following.start, stop: false }
+          if (st.loop) return { time: 0, stop: false }
+          return { time: atEnd, stop: true }
+        }
         const step = (ts) => {
           const st = liveRef.current
           const v = videoRef.current
           const clip = findClipAt(st.videoClips, st.time)
           const asset = clip ? st.assetsById[clip.assetId] : null
-          const videoDriven = Boolean(clip && asset && asset.kind === 'video' && v && v.readyState >= 2 && !v.seeking)
+          const isVideo = Boolean(clip && asset && asset.kind === 'video')
+          const videoDriven = Boolean(isVideo && v && v.readyState >= 2 && !v.seeking && !v.error)
+          const dt = lastTsRef.current ? Math.min(0.1, (ts - lastTsRef.current) / 1000) : 0
           let next = st.time
           let stop = false
           if (videoDriven) {
+            stallRef.current = 0
             const rel = v.currentTime - (clip.sourceStart || 0)
-            if (rel >= clip.duration - 0.03) {
-              const following = nextClipAfter(st.videoClips, clip)
-              if (following) next = following.start
-              else if (st.loop) next = 0
-              else { next = st.duration; stop = true }
-            } else {
-              next = clip.start + Math.max(0, rel)
-            }
-          } else if (!clip || !asset || asset.kind !== 'video') {
-            const dt = lastTsRef.current ? Math.min(0.1, (ts - lastTsRef.current) / 1000) : 0
+            if (rel >= clip.duration - 0.03) ({ time: next, stop } = pastEnd(st, clip, st.duration))
+            else next = clip.start + Math.max(0, rel)
+          } else if (!isVideo || (v && v.error)) {
             next = st.time + dt
-            if (clip && next >= clip.start + clip.duration) {
-              const following = nextClipAfter(st.videoClips, clip)
-              if (following) next = following.start
-              else if (st.loop) next = 0
-              else { next = clip.start + clip.duration; stop = true }
-            } else if (!clip && next >= st.duration) {
+            if (clip && next >= clip.start + clip.duration) ({ time: next, stop } = pastEnd(st, clip, clip.start + clip.duration))
+            else if (!clip && next >= st.duration) {
               if (st.loop) next = 0
               else { next = st.duration; stop = true }
+            }
+          } else {
+            // Waiting for the video element: keep the clock moving if it stalls for too long.
+            stallRef.current += dt
+            if (stallRef.current > 1.5) {
+              next = st.time + dt
+              if (next >= clip.start + clip.duration) ({ time: next, stop } = pastEnd(st, clip, clip.start + clip.duration))
             }
           }
           lastTsRef.current = ts
@@ -1840,7 +1849,7 @@ window.__ModuleLoader__.load({
           v.dataset.src = src
           v.src = src
           v.currentTime = desired
-        } else if (!playing && !v.seeking && Math.abs(v.currentTime - desired) > 0.25) {
+        } else if (!v.seeking && Math.abs(v.currentTime - desired) > (playing ? 0.6 : 0.25)) {
           v.currentTime = desired
         }
         v.volume = clamp(activeClip.volume === undefined ? 1 : Number(activeClip.volume), 0, 1)
@@ -2038,6 +2047,7 @@ window.__ModuleLoader__.load({
       const beginDrag = (e, item, kind, mode) => {
         e.stopPropagation()
         e.preventDefault()
+        try { e.currentTarget.setPointerCapture(e.pointerId) } catch { /* capture is best-effort */ }
         const d = { id: item.id, kind, mode, startX: e.clientX, dx: 0, init: cloneJson(item) || item }
         dragRef.current = d
         setDrag(d)
@@ -2062,9 +2072,13 @@ window.__ModuleLoader__.load({
         }
         window.addEventListener('pointermove', onMove)
         window.addEventListener('pointerup', onUp)
+        window.addEventListener('pointercancel', onUp)
+        window.addEventListener('blur', onUp)
         return () => {
           window.removeEventListener('pointermove', onMove)
           window.removeEventListener('pointerup', onUp)
+          window.removeEventListener('pointercancel', onUp)
+          window.removeEventListener('blur', onUp)
         }
       }, [drag && drag.id, drag && drag.mode, px])
 
@@ -2077,14 +2091,17 @@ window.__ModuleLoader__.load({
 
       const onRulerDown = (e) => {
         e.preventDefault()
+        try { e.currentTarget.setPointerCapture(e.pointerId) } catch { /* capture is best-effort */ }
         seekTo(e.clientX)
         const onMove = (ev) => seekTo(ev.clientX)
         const onUp = () => {
           window.removeEventListener('pointermove', onMove)
           window.removeEventListener('pointerup', onUp)
+          window.removeEventListener('pointercancel', onUp)
         }
         window.addEventListener('pointermove', onMove)
         window.addEventListener('pointerup', onUp)
+        window.addEventListener('pointercancel', onUp)
       }
 
       const ticks = useMemo(() => {

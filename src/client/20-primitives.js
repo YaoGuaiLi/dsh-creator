@@ -78,6 +78,7 @@
       const commit = () => {
         let next = text
         if (type === 'number') {
+          if (text.trim() === '') { setText(String(value ?? '')); return }
           const n = Number(text)
           if (!Number.isFinite(n)) { setText(String(value ?? '')); return }
           next = Math.round(clamp(n, min === undefined ? -Infinity : min, max === undefined ? Infinity : max) * 1000) / 1000
