@@ -1329,6 +1329,14 @@ window.__ModuleLoader__.load({
       }, () => h(CreatorApp, { ctx, t })))
     }
 
-    return { name: NS, inject: ['slots', 'locale', 'layout'], apply }
+    const plugin = { name: NS, inject: ['slots', 'locale', 'layout'], apply }
+    // Smoke-test hook: expose internal components only when a test harness asks for them.
+    if (globalThis.__DSH_CREATOR_TEST__) {
+      plugin.__test = {
+        CreatorApp, HomeView, WorkspaceView, ScriptPanel, StoryboardPanel, AssetsPanel,
+        SourceIntelPanel, TimelineEditor, RightPanel, ModelConfigModal, makeTranslator,
+      }
+    }
+    return plugin
   },
 })

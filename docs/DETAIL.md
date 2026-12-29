@@ -36,3 +36,7 @@
 - 媒体处理依赖本机 `ffmpeg` / `ffprobe`（可用 `CREATOR_FFMPEG_PATH` 环境变量或模型配置中的 `ffmpegPath` 指定）。缺失时插件以降级模式启动，界面顶部会给出提示，`/dsh-creator/health` 返回缺失项。
 - 图片、视频、ASR、TTS 等付费能力需要你在模型配置中添加对应供应商配置并保证环境变量中存在有效 API Key。
 - 长会话上下文预算支持窗口 Token 上限、内联媒体占比限制与超限媒体降级阶梯；URL 形式的远端媒体不计入本地预算。
+
+## 来源
+
+设计理念参考自 QwenPaw Creator（agentscope-ai/QwenPaw，Apache-2.0，Copyright 2025 The QwenPaw Authors）；本插件为面向 DeepSeek Harness 的独立重写，未包含原项目代码，与原项目官方无隶属或背书关系。详见仓库 `NOTICE.md` 与 `docs/MIGRATION.md`。

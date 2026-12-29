@@ -35,3 +35,7 @@ User-only authority: script confirmation, production-card approval and review ke
 
 - Local `ffmpeg` and `ffprobe` on `PATH` (or set `CREATOR_FFMPEG_PATH` / `ffmpegPath` in Model settings). Without them the plugin runs in degraded mode and reports missing tools via `/dsh-creator/health`.
 - External generation/ASR/TTS providers require valid API keys in the referenced environment variables.
+
+## Source
+
+The design is inspired by QwenPaw Creator (agentscope-ai/QwenPaw, Apache-2.0, Copyright 2025 The QwenPaw Authors). This plugin is an independent rewrite for DeepSeek Harness, contains none of the original project's code, and is not affiliated with or endorsed by its maintainers. See `NOTICE.md` and `docs/MIGRATION.md` in the repository.

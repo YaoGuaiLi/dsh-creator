@@ -8,6 +8,16 @@
 ![DSH version](https://img.shields.io/badge/engines.dsh-%5E0.4.0--rc.1-4B8BFF)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
+## 来源与致谢
+
+- **设计来源**：本插件的产品理念与创作流程（剧本确认门禁、一致性锚点、决策托盘、生产确认卡、两条创作路径等）参考自 **QwenPaw Creator** —— [agentscope-ai/QwenPaw](https://github.com/agentscope-ai/QwenPaw) 仓库的 `plugins/apps/qwenpaw-creator`（[中文说明](https://github.com/agentscope-ai/QwenPaw/blob/main/plugins/apps/qwenpaw-creator/README_zh.md)），该项目以 **Apache License 2.0** 发布，版权归 **The QwenPaw Authors**（Copyright 2025）。
+- **代码为独立重写**：本仓库代码针对 DeepSeek Harness 的原生扩展点（Host 服务、`ctx.llm`、Agent 工具、Client 插槽）全部重新编写，**未复制**原项目的 Python 后端、前端源码、提示词文件、模板素材或内置示例媒体。架构迁移对照见 [`docs/MIGRATION.md`](docs/MIGRATION.md)。
+- **名称与商标**：「QwenPaw」「Creator」及原项目名称归其各自权利人所有，仅用于说明设计来源。本插件与 QwenPaw / AgentScope 官方**无隶属、无合作、无背书**关系。
+- **平台**：基于 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 的插件扩展机制开发。本插件是**第三方社区插件**，并非 DeepSeek 官方发布物，名称与标识未使用官方命名空间。
+- **模型能力与价格**：内置的视频/图片/语音模型能力矩阵与参考单价来自各供应商公开文档，仅用于建单前校验与本地费用估算，实际计费以服务商账单为准。
+
+详见 [`NOTICE.md`](NOTICE.md)。
+
 ## 特性概览
 
 - **原生 DSH 架构（非 iframe 套壳）**：纯 Node.js ESM Host 插件 + DSH Client 模块 + 原生 `sidebar.panellist` 图标与 `main` 主面板，继承 `--dsw-alias-*` 主题令牌与 `ctx.locale`，无需 Python、Supervisord 或额外容器端口。
@@ -26,7 +36,22 @@
 
 ### 方式一：从 GitHub 安装到 DSH
 
-在 DSH 的 **Plugins（插件）→ Add plugin** 中填入本仓库地址或本地克隆路径，或者使用 `dsh` 命令行安装 bundle。安装后左侧边栏会出现 **Creator** 图标。
+在 DSH 的 **Plugins（插件）→ Add plugin** 中填入以下任一规格：
+
+```text
+github:YaoGuaiLi/dsh-creator
+https://github.com/YaoGuaiLi/dsh-creator.git
+```
+
+非桌面配置（web / tui 等）也可以用命令行：
+
+```bash
+dsh plugin --profile web add github:YaoGuaiLi/dsh-creator
+```
+
+安装并启用后，左侧边栏会出现 **Creator** 图标。
+
+> 桌面版（Electron）的 `desktop` 配置由桌面应用独占管理，命令行 `dsh plugin --profile desktop …` 会被拒绝；请在应用内 **Plugins → Add plugin** 安装。
 
 ### 方式二：本地目录开发安装
 
@@ -36,7 +61,7 @@ cd dsh-creator
 npm test        # 运行单元测试与真实 ffmpeg 端到端合成测试
 ```
 
-在 DSH 的 **Plugins → Add plugin** 中选择该目录即可。
+在 DSH 的 **Plugins → Add plugin** 中选择该目录，或 `dsh plugin --profile <名称> add /path/to/dsh-creator`（link 安装，本地改动会被 HMR 热加载）。
 
 ## 快速上手
 
@@ -60,4 +85,4 @@ npm test        # 运行单元测试与真实 ffmpeg 端到端合成测试
 
 ## License
 
-MIT
+本仓库代码以 **MIT** 许可发布（见 [`LICENSE`](LICENSE)）。设计来源 QwenPaw Creator 为 Apache-2.0，两者许可相互独立；本仓库不包含原项目代码。
