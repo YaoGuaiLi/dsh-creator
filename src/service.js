@@ -4,8 +4,9 @@ import path from 'node:path'
 import crypto from 'node:crypto'
 import { CreatorStore, uid, nowIso } from './store.js'
 import {
-  API_ROOT, BUILTIN_TEMPLATES, DEFAULT_SETTINGS, DEFAULT_SUBTITLE_STYLE,
-  R2V_REFERENCE_ORDER, findVideoCapability, resolutionFor, validateVideoRequest,
+  API_ROOT, BUILTIN_TEMPLATES, DEFAULT_SETTINGS, DEFAULT_SUBTITLE_STYLE, PRICE_TABLE,
+  RATIO_DIMENSIONS, RESOLUTION_SCALES, R2V_REFERENCE_ORDER, VIDEO_CAPABILITY_RULES,
+  findVideoCapability, resolutionFor, validateVideoRequest,
 } from './constants.js'
 import {
   detectTools, extractFrame, mediaKindOf, probeMedia, renderTimeline,
@@ -103,6 +104,7 @@ export class CreatorService {
     this.store = new CreatorStore(dir)
     this.activeJobs = new Map()
     this.chatAborts = new Map()
+    this.chatLive = new Map()
     this.pendingRenderLocks = new Set()
     this._initDefaultSettings()
   }
@@ -856,6 +858,92 @@ export class CreatorService {
     return { assets: list }
   }
 
+  updateAsset({ assetId, patch = {} }) {
+    const a = this.store.getAsset(assetId)
+    if (patch.name !== undefined) a.name = String(patch.name).slice(0, 120)
+    if (patch.tags !== undefined) {
+      const raw = Array.isArray(patch.tags) ? patch.tags : String(patch.tags).split(/[,，\s]+/)
+      a.tags = raw.map(s => String(s).trim()).filter(Boolean).slice(0, 20)
+    }
+    if (patch.prompt !== undefined) a.prompt = String(patch.prompt)
+    this.store.putAsset(a)
+    return { asset: this.publicAsset(a) }
+  }
+
+  /** Serializable model capability matrix for the settings UI and preflight hints. */
+  capabilityMatrix() {
+    return {
+      r2vReferenceOrder: R2V_REFERENCE_ORDER,
+      ratios: Object.keys(RATIO_DIMENSIONS),
+      resolutions: Object.keys(RESOLUTION_SCALES),
+      video: VIDEO_CAPABILITY_RULES.map(r => ({
+        label: r.label,
+        match: String(r.match),
+        protocols: r.protocols,
+        modes: r.modes,
+        durations: r.durations || null,
+        minDuration: r.minDuration || null,
+        maxDuration: r.maxDuration || null,
+        resolutions: r.resolutions || null,
+        ratios: r.ratios || null,
+        maxRefImages: r.maxRefImages,
+      })),
+      subtitleDefault: clone(DEFAULT_SUBTITLE_STYLE),
+      priceTable: clone(PRICE_TABLE),
+      templates: this.listTemplates(),
+    }
+  }
+
+  /** Live Agent run state (tool steps and streamed text) for the AgentDock activity feed. */
+  chatState({ projectId }) {
+    const live = this.chatLive.get(projectId)
+    return {
+      running: Boolean(live?.running),
+      steps: live?.steps || [],
+      text: live?.text || '',
+      startedAt: live?.startedAt || 0,
+    }
+  }
+
+  /** Run one long creative step as a tracked background job so the UI can show progress. */
+  startStep({ projectId, step, args = {} }) {
+    this.store.getProject(projectId)
+    const defs = {
+      script: { label: 'AI 编剧：生成剧本', run: ctx => this.generateScript({ projectId, ...args, by: 'user' }, ctx) },
+      storyboard: { label: 'AI 导演：拆分分镜', run: ctx => this.generateStoryboard({ projectId, ...args, by: 'user' }, ctx) },
+      analyze: { label: '素材理解（关键帧 VLM + ASR）', run: ctx => this.analyzeSources({ projectId }, ctx) },
+      roughcut: { label: 'AI 剪辑导演：生成高光剪辑方案', run: ctx => this.planRoughCut({ projectId, ...args, by: 'user' }, ctx) },
+    }
+    const def = defs[step]
+    if (!def) throw new CreatorError(`未知步骤: ${step}`, 'UNKNOWN_STEP')
+    const job = this.startJob({ projectId, type: `step_${step}`, label: def.label }, async ctx => def.run(ctx))
+    return { job }
+  }
+
+  applyTemplate({ projectId, templateId }) {
+    const p = this.store.getProject(projectId)
+    const tpl = this.listTemplates().find(x => x.id === templateId)
+    if (!tpl) throw new CreatorError(`模板不存在: ${templateId}`, 'TEMPLATE_NOT_FOUND')
+    p.ratio = tpl.ratio || p.ratio
+    p.resolution = tpl.resolution || p.resolution
+    p.style = tpl.style || p.style
+    if (!p.goal && tpl.scriptSeed) p.goal = tpl.scriptSeed
+    if (tpl.presentation) p.presentation = clone(tpl.presentation)
+    this.store.putProject(p)
+    return { project: clone(p), template: tpl }
+  }
+
+  deleteRender({ projectId, renderId }) {
+    const r = this.store.state.renders[renderId]
+    if (!r || r.projectId !== projectId) throw new CreatorError(`成片记录不存在: ${renderId}`, 'RENDER_NOT_FOUND')
+    const dir = path.join(this.projectDir(projectId), 'renders', renderId)
+    try { fs.rmSync(dir, { recursive: true, force: true }) } catch { /* record removal proceeds even if files are locked */ }
+    delete this.store.state.renders[renderId]
+    this.store.save()
+    this.store.notify(projectId, 'render-deleted')
+    return { deleted: renderId }
+  }
+
   async deleteAsset({ projectId, assetId }) {
     const p = this.store.getProject(projectId)
     this.store.getAsset(assetId)
@@ -1578,6 +1666,22 @@ export class CreatorService {
 
   applyTimelineOps({ projectId, ops = [], by = 'user' }) {
     const p = this.store.getProject(projectId)
+    // Whole-timeline restore powers client-side undo/redo of manual edits.
+    const restore = (ops || []).find(o => (o.type || o.op) === 'restoreTimeline')
+    if (restore) {
+      const previous = clone(p.timeline)
+      const next = clone(restore.timeline || {})
+      next.clips = Array.isArray(next.clips) ? next.clips : []
+      next.subtitles = Array.isArray(next.subtitles) ? next.subtitles : []
+      next.overlays = Array.isArray(next.overlays) ? next.overlays : []
+      next.audioTracks = Array.isArray(next.audioTracks) ? next.audioTracks : []
+      next.subtitleStyle = { ...DEFAULT_SUBTITLE_STYLE, ...(next.subtitleStyle || {}) }
+      p.timeline = next
+      reflowTimeline(p.timeline)
+      this.rebuildWorkGraph(p)
+      this.store.putProject(p)
+      return { ok: true, restored: true, timeline: clone(p.timeline), durationSec: timelineDuration(p.timeline), previous }
+    }
     const tl = p.timeline
     const before = clone(tl)
 
@@ -1887,7 +1991,7 @@ export class CreatorService {
     return { reviews: list }
   }
 
-  async reviewDecision({ projectId, reviewIds, decision = 'keep' }) {
+  async reviewDecision({ projectId, reviewIds, decision = 'keep', feedback = '' }) {
     const ids = Array.isArray(reviewIds) ? reviewIds : [reviewIds]
     const p = this.store.getProject(projectId)
     const results = []
@@ -1898,6 +2002,7 @@ export class CreatorService {
       if (decision === 'undo') {
         this._applyUndoPatch(p, r.undoPatch)
         r.status = 'undone'
+        if (feedback) r.feedback = String(feedback).slice(0, 2000)
       } else {
         r.status = 'kept'
         if (r.targetType === 'shot' && r.assetId) {

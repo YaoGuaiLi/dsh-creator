@@ -227,6 +227,7 @@ export async function completeChat(ctx, settings, options = {}) {
     const json = JSON.parse(text)
     const msg = json.choices?.[0]?.message || {}
     const toolCalls = (msg.tool_calls || []).map(tc => ({ id: tc.id, name: tc.function?.name, arguments: tc.function?.arguments || '{}' }))
+    if (typeof options.onDelta === 'function' && typeof msg.content === 'string' && msg.content) options.onDelta(msg.content)
     return {
       text: typeof msg.content === 'string' ? msg.content : '',
       toolCalls,
@@ -301,7 +302,10 @@ export async function completeChat(ctx, settings, options = {}) {
   let finish = { kind: 'stop' }
   const seenEnd = new Set()
   for await (const chunk of llm.stream(streamOptions)) {
-    if (chunk.type === 'text-delta') text += chunk.text || ''
+    if (chunk.type === 'text-delta') {
+      text += chunk.text || ''
+      if (typeof options.onDelta === 'function' && chunk.text) options.onDelta(chunk.text)
+    }
     else if (chunk.type === 'block-end' && chunk.block) {
       seenEnd.add(chunk.index)
       if (chunk.block.type === 'text') text = text.length ? text : (text + (chunk.block.text || ''))

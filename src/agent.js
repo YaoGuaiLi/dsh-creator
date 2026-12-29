@@ -31,6 +31,10 @@ export function resolveContextRefs(service, projectId, contextRefs = []) {
       continue
     }
     const id = ref.id || ref.targetId
+    if (type === 'text' || ref.text) {
+      lines.push(`- 用户划选的文本片段：「${String(ref.text || '').slice(0, 600)}」`)
+      continue
+    }
     if (type === 'shot' || (ref.shotIndex !== undefined)) {
       const sh = p.storyboard.find(s => s.id === id) || p.storyboard[(ref.shotIndex || 1) - 1]
       if (sh) lines.push(`- 镜头 #${sh.index} (shotId=${sh.id}, title="${sh.title}", ${sh.durationSec}s, ${sh.shotType}): 画面说明=${sh.description}；字幕=${sh.subtitle || sh.dialogue || '无'}；imageAssetId=${sh.imageAssetId || '无'}；videoAssetId=${sh.videoAssetId || '无'}`)
@@ -85,6 +89,10 @@ export async function runAgentChat(service, { projectId, message, contextRefs = 
   service.store.getProject(projectId)
   const settings = service.settings
 
+  // Live run state consumed by the AgentDock activity feed while the job runs.
+  const live = { running: true, steps: [], text: '', startedAt: Date.now() }
+  service.chatLive.set(projectId, live)
+
   // Coalesce external abort signal with project-level stop button.
   const controller = new AbortController()
   service.chatAborts.set(projectId, controller)
@@ -110,6 +118,7 @@ export async function runAgentChat(service, { projectId, message, contextRefs = 
 
   try {
     for (; rounds < 10; rounds++) {
+      live.text = ''
       const budgeted = applyContextBudget(messages, settings)
       const res = await completeChat(service.ctx, settings, {
         profile: undefined,
@@ -121,6 +130,7 @@ export async function runAgentChat(service, { projectId, message, contextRefs = 
         temperature: 0.6,
         maxTokens: 4096,
         signal: controller.signal,
+        onDelta: (delta) => { live.text += delta },
       })
 
       if (res.toolCalls?.length) {
@@ -144,6 +154,7 @@ export async function runAgentChat(service, { projectId, message, contextRefs = 
             outputObj = { ok: false, error: err?.message || String(err) }
           }
           toolLog.push({ name: tc.name, args: summarizeArgs(parsed), ok: outputObj?.ok !== false })
+          live.steps.push({ name: tc.name, ok: outputObj?.ok !== false, at: Date.now(), args: summarizeArgs(parsed) })
           service.store.notify(projectId, 'tool-step')
           messages.push({
             role: 'tool',
@@ -168,6 +179,7 @@ export async function runAgentChat(service, { projectId, message, contextRefs = 
     service.store.appendChat(projectId, [{ role: 'assistant', content: text, error: !aborted, at: Date.now() }])
     return { ok: false, reply: text, error: err?.message || String(err), aborted }
   } finally {
+    live.running = false
     service.chatAborts.delete(projectId)
     exec.signal?.removeEventListener('abort', onOuterAbort)
   }

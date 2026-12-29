@@ -17,11 +17,15 @@ A native agentic video creation plugin for DeepSeek Harness, rewritten from the 
 
 ## Features
 
-- **Script & consistency anchors**: logline, synopsis, character anchor images, scene base images and episodic scripts.
-- **Capability contract**: t2v / i2v / r2v modes, durations, resolutions, ratios and reference-image counts are validated per exact model before submission. R2V reference order is fixed to `storyboard → lineup → character → scene → prop`.
-- **Source intelligence**: ffmpeg keyframes, VLM analysis, ASR transcripts, tag search and AI rough-cut planning into timeline clips and subtitles.
-- **Selection is context**: select clips, subtitles, overlays, shots or assets to attach them to AgentDock, add precise time ranges, or type `@` mentions. Manual timeline edits apply immediately.
-- **Review tray**: agent-generated media and text edits land in the tray with preview and before/after diffs, locator jump, single or batch **Keep / Undo**.
+The studio has four views — **Blueprint / Workbench / Assets / Final cut** — with a persistent **Agent dock / Review / Tasks** rail on the right.
+
+- **Blueprint**: production guide with live progress, script stage gate (confirm or return to script), episodic script editing and AI writing, character and scene consistency anchors, a storyboard grid (per-shot image, video, prompts and references) and a work graph with node status, hold reasons, locate and explicit redo.
+- **Workbench**: real-time browser preview (video clips play sequentially with subtitles, text motion and voice/music in sync) and a multi-track timeline with drag to move or reorder, left/right trim handles, snapping, zoom, split and delete, an element inspector for duration, source in, volume, transitions, motion and subtitle style, plus undo/redo and keyboard shortcuts.
+- **Assets**: drag-and-drop upload, path or URL import, filter and search; the understanding panel shows VLM summaries, ASR transcripts and highlight segments that can be added to the timeline in one click.
+- **Final cut**: playback of rendered results, MP4 and SRT downloads, record management.
+- **Capability contract**: t2v / i2v / r2v modes, durations, resolutions, aspect ratios and reference-image counts are validated per exact model before submission. R2V reference order is fixed to `storyboard → lineup → character → scene → prop`; the full matrix is available in Model settings.
+- **Selection is context**: select clips, subtitles, overlays, shots or assets to attach them to AgentDock, add precise time ranges, type `@` mentions or quote selected text.
+- **Review tray**: agent-generated media and text edits land in the tray with preview, before/after diffs, locator jump, single or batch **Keep / Undo**, and "Undo & send feedback".
 - **Production confirmation cards**: paid image/video calls display model, parameters and a local reference cost estimate and only submit after you click **Continue** (can be disabled in settings).
 - **Render & export**: ffmpeg multi-segment normalization, fades, clean subtitles (transparent background, sans-serif font, light outline/shadow, no boxes/bubbles), text overlays and voice/music mixing, exporting MP4 and SRT, plus project JSON archive import/export and custom templates.
 

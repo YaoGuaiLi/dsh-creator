@@ -250,6 +250,50 @@ test('DSH tools registration and Agent multi-turn tool loop work through ctx.too
   await service.close()
 })
 
+test('timeline restore (undo/redo), asset edits, capability matrix, step jobs and live chat state', async () => {
+  const { service, ctx } = await makeService()
+  const { project } = await service.createProject({ title: '扩展能力', kind: 'edit', templateId: 'vlog-highlight' })
+  assert.equal(project.ratio, '16:9')
+  const applied = service.applyTemplate({ projectId: project.id, templateId: 'product-showcase' })
+  assert.equal(applied.project.ratio, '9:16')
+
+  const up = await service.uploadAsset({ projectId: project.id, filename: 'clip.mp4', buffer: Buffer.from('fake') })
+  const assetId = up.asset.id
+  const edited = service.updateAsset({ assetId, patch: { name: '新名字', tags: '猫, 搞笑' } })
+  assert.equal(edited.asset.name, '新名字')
+  assert.deepEqual(edited.asset.tags, ['猫', '搞笑'])
+
+  service.applyTimelineOps({ projectId: project.id, ops: [{ type: 'addClip', assetId, duration: 5 }, { type: 'addSubtitle', text: 'A', start: 0, end: 2 }] })
+  const snapshot = JSON.parse(JSON.stringify(service.store.getProject(project.id).timeline))
+  service.applyTimelineOps({ projectId: project.id, ops: [{ type: 'removeClip', clipId: snapshot.clips[0].id }, { type: 'removeSubtitle', subtitleId: snapshot.subtitles[0].id }] })
+  assert.equal(service.getTimeline({ projectId: project.id }).timeline.clips.length, 0)
+  const restored = service.applyTimelineOps({ projectId: project.id, ops: [{ type: 'restoreTimeline', timeline: snapshot }] })
+  assert.equal(restored.restored, true)
+  assert.equal(restored.timeline.clips.length, 1)
+  assert.equal(restored.timeline.clips[0].id, snapshot.clips[0].id)
+  assert.equal(restored.timeline.subtitles.length, 1)
+
+  const matrix = service.capabilityMatrix()
+  assert.ok(matrix.video.length >= 10)
+  assert.ok(matrix.video.every(r => typeof r.match === 'string'))
+  assert.deepEqual(matrix.r2vReferenceOrder, ['storyboard', 'lineup', 'character', 'scene', 'prop'])
+
+  ctx.pushLlm(textChunks('好的'))
+  const job = service.startAgentChat({ projectId: project.id, message: '测试' })
+  const done = await service.waitForJob(job.job.id, 20000)
+  assert.equal(done.status, 'done', done.error)
+  const live = service.chatState({ projectId: project.id })
+  assert.equal(live.running, false)
+  assert.ok(Array.isArray(live.steps))
+
+  ctx.pushLlm(textChunks(JSON.stringify({ title: 'T', logline: 'l', synopsis: 's', characters: [], scenes: [], episodes: [{ title: '第一集', summary: 'x', scriptText: 'y' }] })))
+  const step = service.startStep({ projectId: project.id, step: 'script', args: { prompt: '写一个' } })
+  const stepDone = await service.waitForJob(step.job.id, 20000)
+  assert.equal(stepDone.status, 'done', stepDone.error)
+  assert.equal(service.store.getProject(project.id).script.episodes.length, 1)
+  await service.close()
+})
+
 test('real ffmpeg pipeline synthesizes and renders a multi-clip subtitled MP4', async (t) => {
   const tools = detectTools()
   if (!tools.ffmpeg.ok || !tools.ffprobe.ok) {
@@ -289,4 +333,3 @@ test('real ffmpeg pipeline synthesizes and renders a multi-clip subtitled MP4', 
   assert.equal(info.height, 720)
   await service.close()
 })
-

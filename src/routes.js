@@ -137,6 +137,7 @@ export function mountRoutes(ctx, service) {
     importAssetFromFolder: (a) => service.importAssetFromFolder(a),
     importAssetFromUrl: (a) => service.importAssetFromUrl(a),
     listAssets: (a) => service.listAssets(a),
+    updateAsset: (a) => service.updateAsset(a),
     deleteAsset: (a) => service.deleteAsset(a),
     analyzeAsset: (a) => service.analyzeAsset(a),
     analyzeSources: (a) => service.analyzeSources(a),
@@ -162,8 +163,13 @@ export function mountRoutes(ctx, service) {
     waitForJob: (a) => service.waitForJob(a.jobId, a.timeoutMs || 1200000),
     startRender: (a) => service.startRender(a),
     listRenders: (a) => service.listRenders(a),
+    deleteRender: (a) => service.deleteRender(a),
     startAgentChat: (a) => service.startAgentChat(a),
     stopAgentChat: (a) => service.stopAgentChat(a),
+    chatState: (a) => service.chatState(a),
+    startStep: (a) => service.startStep(a),
+    applyTemplate: (a) => service.applyTemplate(a),
+    capabilityMatrix: () => service.capabilityMatrix(),
     groundingSearch: (a) => service.groundingSearch(a),
   }
 

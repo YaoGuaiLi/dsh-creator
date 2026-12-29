@@ -23,6 +23,17 @@ See [`NOTICE.md`](NOTICE.md) for details.
 - **ffmpeg rendering**: segment normalization, fades, clean transparent-background sans-serif subtitles, text overlays and voice/music mixing into MP4 with sidecar SRT.
 - **8 DSH agent tools** shared with the UI: `creator_project`, `creator_script`, `creator_storyboard`, `creator_asset`, `creator_generate`, `creator_timeline`, `creator_review`, `creator_render`.
 
+## Interface
+
+Four views — **Blueprint / Workbench / Assets / Final cut** — with a persistent **Agent dock / Review / Tasks** rail:
+
+- **Blueprint**: production guide, script stage gate, episodic script, storyboard grid, character and scene anchors, work graph.
+- **Workbench**: real-time browser preview (clips, subtitles, motion text and audio in sync) and a multi-track timeline with drag to move or reorder, trim handles, snapping, zoom, split, an element inspector, undo/redo and keyboard shortcuts.
+- **Assets**: drag-and-drop upload, path or URL import, search, and an understanding panel with VLM summaries, ASR transcripts and highlight segments.
+- **Final cut**: playback and MP4/SRT download.
+
+Selection is context: clicking a clip, subtitle, overlay, shot or asset attaches it to the Agent dock; time ranges, `@` mentions and quoted text are supported. Agent runs show live tool steps and streamed replies, the review tray supports single or batch Keep/Undo plus "Undo & send feedback", and paid calls wait on a production confirmation card.
+
 ## Install
 
 Open **Plugins → Add plugin** in DeepSeek Harness and enter either spec:
@@ -53,6 +64,16 @@ npm test
 - DeepSeek Harness `^0.4.0-rc.1`
 - `ffmpeg` and `ffprobe` on `PATH` (or `CREATOR_FFMPEG_PATH` / `ffmpegPath` setting)
 - API keys in environment variables for external image/video/VLM/ASR/TTS providers
+
+## Development
+
+```bash
+npm run build     # generate client.js from src/client/*.js
+npm test          # 16 tests: backend logic, HTTP routes, real ffmpeg render, client render smoke
+npm run verify    # client.js freshness check + syntax + all tests
+```
+
+`client.js` is a generated artifact; edit the fragments in `src/client/` and commit both.
 
 ## License
 
